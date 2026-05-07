@@ -1,11 +1,24 @@
 const { createClient } = require("@libsql/client");
 const bcrypt = require("bcryptjs");
+const path = require("path");
+const dotenv = require("dotenv");
+
+// Load env files from backend directory even when server is started from workspace root.
+dotenv.config({ path: path.join(__dirname, ".env") });
+if (process.env.NODE_ENV !== "production") {
+  dotenv.config({
+    path: path.join(__dirname, ".env.development"),
+    override: false,
+  });
+}
+
+const localDbPath = `file:${path.join(__dirname, "data.db")}`;
 
 // â”€â”€ Client â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Production: set TURSO_DATABASE_URL + TURSO_AUTH_TOKEN in Render env vars
 // Development: falls back to a local SQLite file (data.db)
 const client = createClient({
-  url: process.env.TURSO_DATABASE_URL || "file:data.db",
+  url: process.env.TURSO_DATABASE_URL || localDbPath,
   authToken: process.env.TURSO_AUTH_TOKEN || undefined,
 });
 

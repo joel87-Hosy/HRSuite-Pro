@@ -5,6 +5,7 @@ frontend/node_modules/
 
 # Base de données SQLite (données sensibles)
 backend/data.db
+/data.db
 
 # Fichiers uploadés (photos de profil)
 backend/uploads/profiles/*

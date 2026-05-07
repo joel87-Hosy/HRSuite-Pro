@@ -1,5 +1,18 @@
-import { useEffect, useState } from "react";
+﻿﻿import { useEffect, useState } from "react";
 import io from "socket.io-client";
+import {
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  ResponsiveContainer,
+  Legend,
+} from "recharts";
 import "./styles.css";
 
 const API = process.env.REACT_APP_API_URL || "http://localhost:5000/api";
@@ -16,36 +29,25 @@ const CONTRACT_TYPES = [
   "Apprentissage",
 ];
 
-const LEAVE_TYPES = [
-  "Congé annuel",
-  "Congé maladie",
-  "Congé de maternité",
-  "Congé de paternité",
-  "Congé sans solde",
-  "Permission exceptionnelle",
-  "Récupération",
-  "Formation",
-];
-
 const RH_TABS = [
   {
     id: "addEmployee",
-    label: "👤 Ajouter un employé",
+    label: " Ajouter un employé",
     title: "RH - Ajouter un employé",
   },
   {
     id: "absenteeism",
-    label: "📊 Rapport absentéisme",
+    label: " Rapport absentéisme",
     title: "RH - Rapport absentéisme",
   },
   {
     id: "attendance",
-    label: "🕒 Pointage",
+    label: " Pointage",
     title: "RH - Pointage",
   },
   {
     id: "employeesList",
-    label: "📋 Liste des employés",
+    label: " Liste des employés",
     title: "RH - Liste des employés",
   },
 ];
@@ -291,7 +293,6 @@ function App() {
   const [registerError, setRegisterError] = useState("");
   const [employees, setEmployees] = useState([]);
   const [employeeRecord, setEmployeeRecord] = useState(null);
-  const [employeeId, setEmployeeId] = useState(null);
   const [form, setForm] = useState({
     name: "",
     position: "",
@@ -340,17 +341,6 @@ function App() {
   const [modal, setModal] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [leaveForm, setLeaveForm] = useState({
-    startDate: "",
-    endDate: "",
-    reason: "",
-    leaveType: "",
-    interimName: "",
-    interimFunction: "",
-    interimEmployeeId: "",
-  });
-  const [allEmployees, setAllEmployees] = useState([]);
-
   // Employee dashboard
   const [empTab, setEmpTab] = useState("home"); // home | profile | contracts | settings
   const [rhTab, setRhTab] = useState("addEmployee"); // addEmployee | absenteeism | attendance | employeesList
@@ -389,19 +379,42 @@ function App() {
       return;
     }
     setRegisterLoading(true);
-    const res = await fetch(`${API}/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(register),
-    });
-    setRegisterLoading(false);
-    if (res.ok) {
-      pushToast("Compte créé, connectez-vous", "success");
-      setShowRegister(false);
-      setRegister({ email: "", password: "", name: "", role: "employee" });
-    } else {
-      const err = await res.json();
-      setRegisterError(err.message || "Erreur lors de l'inscription");
+    try {
+      const res = await fetch(`${API}/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(register),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        if (data.token) {
+          const normalizedRole = String(register.role || "employee")
+            .trim()
+            .toLowerCase();
+          setToken(data.token);
+          setRole(normalizedRole === "hr" ? "rh" : normalizedRole);
+          setName(register.name);
+          pushToast("Compte créé et connecté", "success");
+        } else {
+          pushToast("Compte créé, vous pouvez vous connecter", "success");
+          setRegisterError("");
+        }
+
+        setRegister({
+          email: "",
+          password: "",
+          name: "",
+          role: "employee",
+        });
+      } else {
+        setRegisterError(data.message || "Erreur lors de l'inscription");
+      }
+    } catch {
+      setRegisterError("Serveur indisponible. Réessayez dans un instant.");
+    } finally {
+      setRegisterLoading(false);
     }
   }
 
@@ -425,7 +438,6 @@ function App() {
       setToken(data.token);
       setRole(normalizedRole === "hr" ? "rh" : normalizedRole);
       setName(data.name);
-      setEmployeeId(data.employeeId || null);
       setLogin({ email: "", password: "" });
       pushToast("Connecté", "success");
     } else {
@@ -435,6 +447,7 @@ function App() {
   }
 
   // WebSocket real-time sync (only on localhost, polling handles production)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     const isLocal = window.location.hostname === "localhost";
     if (!isLocal) return; // On production, polling interval handles sync
@@ -475,7 +488,7 @@ function App() {
     });
 
     return () => socket.disconnect();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load data after login
   useEffect(() => {
@@ -488,7 +501,6 @@ function App() {
       if (role === "employee") {
         fetchNotifications();
         fetchContracts();
-        fetchAllEmployees();
         fetchLeaveAvailable();
         fetchMyAttendance();
       }
@@ -507,8 +519,11 @@ function App() {
           fetchAttendanceReport();
         }
         if (role === "employee") {
-          fetchAllEmployees();
           fetchMyAttendance();
+          fetchLeaveAvailable();
+          fetchNotifications();
+          fetchContracts();
+          fetchLeaves();
         }
       },
       role === "rh" || role === "admin" ? 30000 : 60000,
@@ -590,17 +605,6 @@ function App() {
     }
   }
 
-  async function fetchAllEmployees() {
-    const res = await fetch(`${API}/employees`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Cache-Control": "no-cache",
-        Pragma: "no-cache",
-      },
-    });
-    if (res.ok) setAllEmployees(await res.json());
-  }
-
   async function markAllNotifRead() {
     await fetch(`${API}/notifications/read-all`, {
       method: "PUT",
@@ -613,6 +617,19 @@ function App() {
   const isRhWorkspace = role === "rh" || role === "admin";
   const currentRhTitle =
     RH_TABS.find((tab) => tab.id === rhTab)?.title || "RH - Tableau de bord";
+  const todayLabel = new Date().toLocaleDateString("fr-FR");
+  const annualAvailable = leaveAvailable?.annualLeaveAvailable ?? 52;
+  const permissionAvailable = leaveAvailable?.permissionDaysAvailable ?? 10;
+  const activeContracts = contracts.filter((c) => c.isActive).length;
+  const personalIndex = Math.max(
+    45,
+    Math.min(
+      98,
+      72 +
+        (myAttendance?.totals?.presentDays || 0) -
+        (myAttendance?.totals?.absentDays || 0) * 2,
+    ),
+  );
 
   function resetForm() {
     setForm({
@@ -878,69 +895,6 @@ function App() {
     }
   }
 
-  async function requestLeave(e) {
-    e.preventDefault();
-    if (!leaveForm.startDate || !leaveForm.endDate || !leaveForm.reason) {
-      pushToast("Remplissez tous les champs", "error");
-      return;
-    }
-    const start = new Date(leaveForm.startDate);
-    const end = new Date(leaveForm.endDate);
-    const days = Math.max(
-      1,
-      Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1,
-    );
-    const empId = employeeRecord ? employeeRecord.id : employeeId;
-    if (!empId) {
-      pushToast(
-        "Aucune fiche employé liée à votre compte. Contactez le RH.",
-        "error",
-        5000,
-      );
-      return;
-    }
-    const body = {
-      employeeId: empId,
-      startDate: leaveForm.startDate,
-      endDate: leaveForm.endDate,
-      days,
-      reason: leaveForm.reason,
-      leaveType: leaveForm.leaveType || null,
-      interimName: leaveForm.interimName || null,
-      interimFunction: leaveForm.interimFunction || null,
-      interimEmployeeId: leaveForm.interimEmployeeId || null,
-    };
-    const res = await fetch(`${API}/leaves`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(body),
-    });
-    if (res.ok) {
-      setLeaveForm({
-        startDate: "",
-        endDate: "",
-        reason: "",
-        leaveType: "",
-        interimName: "",
-        interimFunction: "",
-        interimEmployeeId: "",
-      });
-      fetchLeaves();
-      fetchLeaveAvailable();
-      pushToast("Demande de congé envoyée", "success");
-    } else {
-      const err = await res.json();
-      pushToast(
-        err.message || "Erreur lors de la demande de congé",
-        "error",
-        5000,
-      );
-    }
-  }
-
   async function approveLeave(id) {
     const res = await fetch(`${API}/leaves/${id}/approve`, {
       method: "PUT",
@@ -1041,7 +995,10 @@ function App() {
               <button
                 type="button"
                 className="auth-link"
-                onClick={() => setShowRegister(false)}
+                onClick={() => {
+                  setRegisterError("");
+                  setShowRegister(false);
+                }}
               >
                 Déjà un compte ? <strong>Se connecter</strong>
               </button>
@@ -1073,7 +1030,7 @@ function App() {
             </svg>
             <span className="auth-logo-text">HRSuite</span>
           </div>
-          <h2 className="auth-title">Bienvenue 👋</h2>
+          <h2 className="auth-title">Bienvenue </h2>
           <p className="auth-subtitle">Connectez-vous à votre espace RH</p>
           <form onSubmit={handleLogin} className="auth-form">
             <div className="auth-field">
@@ -1106,7 +1063,7 @@ function App() {
                   onClick={() => setShowPassword((s) => !s)}
                   aria-label="Afficher/masquer le mot de passe"
                 >
-                  {showPassword ? "🙈" : "👁️"}
+                  {showPassword ? "Cacher" : "Voir"}
                 </button>
               </div>
             </div>
@@ -1125,7 +1082,10 @@ function App() {
             <button
               type="button"
               className="auth-link"
-              onClick={() => setShowRegister(true)}
+              onClick={() => {
+                setRegisterError("");
+                setShowRegister(true);
+              }}
             >
               Pas encore de compte ? <strong>Créer un compte</strong>
             </button>
@@ -1142,12 +1102,19 @@ function App() {
     );
   }
 
-  // ── Main app ──
+  // —— Main app ——
   return (
     <div className="app">
       {/* Mobile topbar */}
       <div className="mobile-topbar">
-        <div className="brand">HRSuite</div>
+        <div className="brand">
+          <svg width="22" height="22" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <rect width="36" height="36" rx="9" fill="#4f46e5"/>
+            <path d="M10 26v-2a6 6 0 0112 0v2" stroke="#fff" strokeWidth="2.2" strokeLinecap="round"/>
+            <circle cx="18" cy="14" r="4" stroke="#fff" strokeWidth="2.2"/>
+          </svg>
+          HRSuite
+        </div>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           {role === "employee" && (
             <button
@@ -1158,7 +1125,7 @@ function App() {
               }}
               aria-label="Notifications"
             >
-              🔔
+              
               {unreadCount > 0 && (
                 <span className="notif-badge">{unreadCount}</span>
               )}
@@ -1179,15 +1146,32 @@ function App() {
         <div className="menu-overlay" onClick={() => setMenuOpen(false)} />
       )}
       <aside className={`sidebar${menuOpen ? " sidebar-open" : ""}`}>
-        <div className="brand">HRSuite</div>
-        <div className="user">Connecté: {name || "utilisateur"}</div>
+        <div className="brand">
+          <svg width="28" height="28" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <rect width="36" height="36" rx="9" fill="#4f46e5"/>
+            <path d="M10 26v-2a6 6 0 0112 0v2" stroke="#fff" strokeWidth="2.2" strokeLinecap="round"/>
+            <circle cx="18" cy="14" r="4" stroke="#fff" strokeWidth="2.2"/>
+          </svg>
+          HRSuite
+        </div>
+        <div className="user">
+          <div className="user-avatar">
+            {(name || "U").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+          </div>
+          <div className="user-info">
+            <div className="user-name">{name || "utilisateur"}</div>
+            <div className="user-role">
+              {role === "rh" ? "Responsable RH" : role === "admin" ? "Administrateur" : role === "manager" ? "Manager" : "Employé"}
+            </div>
+          </div>
+        </div>
         {role === "employee" && (
           <nav className="emp-nav">
             {[
-              { id: "home", label: "🏠 Accueil" },
-              { id: "profile", label: "👤 Mon Profil" },
-              { id: "contracts", label: "📄 Mes Contrats" },
-              { id: "settings", label: "⚙️ Paramètres" },
+              { id: "home", label: " Accueil" },
+              { id: "profile", label: " Mon Profil" },
+              { id: "contracts", label: " Mes Contrats" },
+              { id: "settings", label: " Paramètres" },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -1229,7 +1213,7 @@ function App() {
                 setMenuOpen(false);
               }}
             >
-              🔔 Notifications{" "}
+               Notifications{" "}
               {unreadCount > 0 && (
                 <span className="notif-badge-inline">{unreadCount}</span>
               )}
@@ -1280,7 +1264,7 @@ function App() {
                 style={{ fontSize: 12, padding: "2px 8px" }}
                 onClick={() => setNotifOpen(false)}
               >
-                ✕
+                ×
               </button>
             </div>
           </div>
@@ -1330,26 +1314,26 @@ function App() {
                     fetchNotifications();
                   }}
                 >
-                  🔔
+                  
                   {unreadCount > 0 && (
                     <span className="notif-badge">{unreadCount}</span>
                   )}
                 </button>
               )}
-              <div style={{ color: "var(--muted)" }}>Système RH</div>
+              <div style={{ color: "var(--text-muted)" }}>Système RH</div>
             </div>
           </div>
 
-          {/* ════ EMPLOYEE DASHBOARD ════ */}
+          {/* ==== EMPLOYEE DASHBOARD ==== */}
           {role === "employee" && (
             <>
               {/* Desktop tab bar */}
               <div className="emp-tab-bar">
                 {[
-                  { id: "home", label: "🏠 Accueil" },
-                  { id: "profile", label: "👤 Mon Profil" },
-                  { id: "contracts", label: "📄 Mes Contrats" },
-                  { id: "settings", label: "⚙️ Paramètres" },
+                  { id: "home", label: " Accueil" },
+                  { id: "profile", label: " Mon Profil" },
+                  { id: "contracts", label: " Mes Contrats" },
+                  { id: "settings", label: " Paramètres" },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -1361,506 +1345,546 @@ function App() {
                 ))}
               </div>
 
-              {/* ── HOME TAB ── */}
+              {/* —— HOME TAB —— */}
               {empTab === "home" && (
                 <div className="emp-home">
-                  <div className="emp-stats-row">
-                    <div
-                      className="emp-stat-card"
-                      onClick={() => {
-                        fetchLeaveAvailable();
-                        setShowLeaveModal(true);
-                      }}
-                      style={{ cursor: "pointer" }}
-                    >
-                      <div className="emp-stat-icon">🏖️</div>
-                      <div className="emp-stat-value">
-                        {leaveAvailable?.annualLeaveAvailable || 22}
-                      </div>
-                      <div className="emp-stat-label">
-                        Jours congé disponibles
-                      </div>
+                  <div className="emp-home-breadcrumb">Accueil</div>
+
+                  <section className="emp-special-hero">
+                    <div className="hero-orb hero-orb-top" />
+                    <div className="hero-orb hero-orb-bottom" />
+
+                    <div className="emp-special-tag">MON ESPACE</div>
+                    <h1 className="emp-special-title">
+                      Tableau de bord personnel
+                    </h1>
+                    <p className="emp-special-subtitle">
+                      Un espace plus clair pour piloter vos congés, vos
+                      contrats, vos activités récentes et vos actions utiles du
+                      quotidien.
+                    </p>
+
+                    <div className="emp-special-metrics">
+                      <button
+                        type="button"
+                        className="emp-special-chip"
+                        onClick={() => {
+                          fetchLeaveAvailable();
+                          setShowLeaveModal(true);
+                        }}
+                      >
+                        <span>Indice personnel</span>
+                        <strong>{personalIndex}%</strong>
+                      </button>
+                      <button
+                        type="button"
+                        className="emp-special-chip"
+                        onClick={() => {
+                          fetchLeaveAvailable();
+                          setShowLeaveModal(true);
+                        }}
+                      >
+                        <span>Congés restants</span>
+                        <strong>{annualAvailable} j</strong>
+                      </button>
+                      <button
+                        type="button"
+                        className="emp-special-chip"
+                        onClick={() => {
+                          fetchLeaveAvailable();
+                          setShowLeaveModal(true);
+                        }}
+                      >
+                        <span>Permissions</span>
+                        <strong>{permissionAvailable}</strong>
+                      </button>
                     </div>
-                    <div
-                      className="emp-stat-card"
-                      onClick={() => {
-                        fetchLeaveAvailable();
-                        setShowLeaveModal(true);
-                      }}
-                      style={{ cursor: "pointer" }}
-                    >
-                      <div className="emp-stat-icon">📋</div>
-                      <div className="emp-stat-value">
-                        {leaveAvailable?.permissionDaysAvailable || 5}
-                      </div>
-                      <div className="emp-stat-label">
-                        Permissions disponibles
-                      </div>
-                    </div>
-                    <div className="emp-stat-card">
-                      <div className="emp-stat-icon">✅</div>
-                      <div className="emp-stat-value">
-                        {leaves.filter((l) => l.status === "approved").length}
-                      </div>
-                      <div className="emp-stat-label">Demandes approuvées</div>
-                    </div>
-                    <div className="emp-stat-card">
-                      <div className="emp-stat-icon">⏳</div>
-                      <div className="emp-stat-value">
-                        {leaves.filter((l) => l.status === "pending").length}
-                      </div>
-                      <div className="emp-stat-label">En attente</div>
-                    </div>
-                    <div className="emp-stat-card">
-                      <div className="emp-stat-icon">🕒</div>
-                      <div className="emp-stat-value">
-                        {myAttendance?.totals?.workedHours || 0}h
-                      </div>
-                      <div className="emp-stat-label">Heures de présence</div>
-                    </div>
-                    <div className="emp-stat-card">
-                      <div className="emp-stat-icon">🚫</div>
-                      <div className="emp-stat-value">
-                        {myAttendance?.totals?.absentDays || 0}
-                      </div>
-                      <div className="emp-stat-label">Jours d'absence</div>
-                    </div>
-                  </div>
-                  {!employeeRecord && (
-                    <div
-                      className="profile-not-linked"
-                      style={{ marginTop: 16 }}
-                    >
-                      <div style={{ fontSize: 36, marginBottom: 8 }}>⚠️</div>
-                      <div style={{ fontWeight: 600, marginBottom: 4 }}>
-                        Fiche non liée
-                      </div>
-                      <div style={{ color: "var(--muted)", fontSize: 14 }}>
-                        Votre compte n&apos;est pas encore lié à une fiche
-                        employé.
-                        <br />
-                        Contactez le service RH en leur donnant votre adresse
-                        email.
-                      </div>
-                    </div>
-                  )}
-                  <div className="grid-2" style={{ marginTop: 16 }}>
-                    <div className="card">
-                      <h3 style={{ marginTop: 0 }}>
-                        Demande de congé / permission
-                      </h3>
-                      {!employeeRecord && (
-                        <div
-                          style={{
-                            color: "var(--danger)",
-                            fontSize: 14,
-                            marginBottom: 10,
-                          }}
-                        >
-                          Votre fiche employé doit être liée pour soumettre une
-                          demande.
-                        </div>
-                      )}
-                      <form onSubmit={requestLeave} className="leave-form">
-                        {/* Type de congé */}
-                        <div>
-                          <label className="form-label">
-                            Type de congé / permission *
-                          </label>
-                          <select
-                            className="input"
-                            value={leaveForm.leaveType}
-                            onChange={(e) =>
-                              setLeaveForm({
-                                ...leaveForm,
-                                leaveType: e.target.value,
-                              })
-                            }
-                            required
+
+                    <article className="emp-special-profile-card">
+                      <header className="emp-special-profile-top">
+                        <span className="emp-special-greeting">BONJOUR</span>
+                        <span className="emp-special-date">
+                          <svg
+                            viewBox="0 0 24 24"
+                            className="emp-special-inline-icon"
+                            aria-hidden="true"
                           >
-                            <option value="">— Sélectionner —</option>
-                            {LEAVE_TYPES.map((t) => (
-                              <option key={t} value={t}>
-                                {t}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        {/* Dates */}
-                        <div className="leave-form-row">
-                          <div>
-                            <label className="form-label">Date de début</label>
-                            <input
-                              className="input"
-                              type="date"
-                              value={leaveForm.startDate}
-                              onChange={(e) =>
-                                setLeaveForm({
-                                  ...leaveForm,
-                                  startDate: e.target.value,
-                                })
-                              }
-                              required
+                            <path
+                              d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 0 1 1-1Zm12 8H5v9h14v-9ZM6 6h12V5H6v1Z"
+                              fill="currentColor"
                             />
-                          </div>
-                          <div>
-                            <label className="form-label">Date de fin</label>
-                            <input
-                              className="input"
-                              type="date"
-                              value={leaveForm.endDate}
-                              onChange={(e) =>
-                                setLeaveForm({
-                                  ...leaveForm,
-                                  endDate: e.target.value,
-                                })
-                              }
-                              required
+                          </svg>
+                          {todayLabel}
+                        </span>
+                      </header>
+
+                      <div className="emp-special-profile-main">
+                        <div className="emp-special-avatar">
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path
+                              d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12Zm0 2c-4 0-7 2-7 4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5C19 16 16 14 12 14Z"
+                              fill="currentColor"
                             />
-                          </div>
+                          </svg>
                         </div>
-                        {/* Motif */}
                         <div>
-                          <label className="form-label">
-                            Motif / précisions
-                          </label>
-                          <input
-                            className="input"
-                            value={leaveForm.reason}
-                            onChange={(e) =>
-                              setLeaveForm({
-                                ...leaveForm,
-                                reason: e.target.value,
-                              })
+                          <div className="emp-special-employee-name">
+                            {(
+                              employeeRecord?.name ||
+                              name ||
+                              "Employé"
+                            ).toUpperCase()}
+                          </div>
+                          <div className="emp-special-employee-meta">
+                            employee · {employeeRecord?.dept || "NON RENSEIGNÉ"}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="emp-special-summary-grid">
+                        <div>
+                          <p>ACTIVITÉS</p>
+                          <strong>{(myAttendance?.rows || []).length}</strong>
+                        </div>
+                        <div>
+                          <p>CONTRATS ACTIFS</p>
+                          <strong>{activeContracts}</strong>
+                        </div>
+                        <div>
+                          <p>ALERTES</p>
+                          <strong>{unreadCount}</strong>
+                        </div>
+                        <div>
+                          <p>DÉPARTS</p>
+                          <strong>
+                            {
+                              leaves.filter((l) => l.status === "rejected")
+                                .length
                             }
-                            placeholder="Ex: Congés annuels, visite médicale..."
-                            required
-                          />
+                          </strong>
                         </div>
-                        {/* Intérimaire */}
-                        <div className="form-section-title leave-interim-title">
-                          🔄 Intérimaire (optionnel)
-                        </div>
-                        <div>
-                          <label className="form-label">
-                            Sélectionner un intérimaire dans la liste
-                          </label>
-                          <select
-                            className="input"
-                            value={leaveForm.interimEmployeeId}
-                            onChange={(e) => {
-                              const chosen = allEmployees.find(
-                                (x) => String(x.id) === e.target.value,
-                              );
-                              setLeaveForm({
-                                ...leaveForm,
-                                interimEmployeeId: e.target.value,
-                                interimName: chosen
-                                  ? chosen.name
-                                  : leaveForm.interimName,
-                                interimFunction: chosen
-                                  ? chosen.position || ""
-                                  : leaveForm.interimFunction,
-                              });
-                            }}
-                          >
-                            <option value="">
-                              — Choisir parmi les employés —
-                            </option>
-                            {allEmployees
-                              .filter((x) => x.id !== employeeRecord?.id)
-                              .map((x) => (
-                                <option key={x.id} value={x.id}>
-                                  {x.name}
-                                  {x.position ? ` — ${x.position}` : ""}
-                                </option>
-                              ))}
-                          </select>
-                        </div>
-                        <div className="leave-form-row">
-                          <div>
-                            <label className="form-label">
-                              Nom de l&apos;intérimaire
-                            </label>
-                            <input
-                              className="input"
-                              value={leaveForm.interimName}
-                              onChange={(e) =>
-                                setLeaveForm({
-                                  ...leaveForm,
-                                  interimName: e.target.value,
-                                  interimEmployeeId: "",
-                                })
-                              }
-                              placeholder="Prénom Nom"
-                            />
-                          </div>
-                          <div>
-                            <label className="form-label">
-                              Fonction de l&apos;intérimaire
-                            </label>
-                            <input
-                              className="input"
-                              value={leaveForm.interimFunction}
-                              onChange={(e) =>
-                                setLeaveForm({
-                                  ...leaveForm,
-                                  interimFunction: e.target.value,
-                                  interimEmployeeId: "",
-                                })
-                              }
-                              placeholder="Ex: Développeur, Comptable..."
-                            />
-                          </div>
-                        </div>
-                        <button
-                          className="btn btn-primary"
-                          type="submit"
-                          disabled={!employeeRecord}
-                        >
-                          Envoyer la demande
-                        </button>
-                      </form>
-                    </div>
-                    <div className="card">
-                      <h4 style={{ marginTop: 0 }}>
-                        Historique de mes demandes
-                      </h4>
-                      <div className="leave-list">
-                        {leaves.length === 0 && (
-                          <div style={{ color: "var(--muted)", fontSize: 14 }}>
-                            Aucune demande pour l&apos;instant.
-                          </div>
-                        )}
-                        {leaves.map((l) => (
-                          <div className="leave-item" key={l.id}>
-                            <div className="leave-item-dates">
-                              {l.startDate} → {l.endDate}{" "}
-                              <span className="leave-days">({l.days}j)</span>
-                            </div>
-                            {l.leaveType && (
-                              <span className="leave-type-badge">
-                                {l.leaveType}
-                              </span>
-                            )}
-                            <div className="leave-item-reason">{l.reason}</div>
-                            {(l.interimName || l.interimFunction) && (
-                              <div className="leave-item-interim">
-                                🔄 Intérimaire :{" "}
-                                <strong>{l.interimName}</strong>
-                                {l.interimFunction
-                                  ? ` — ${l.interimFunction}`
-                                  : ""}
-                              </div>
-                            )}
-                            <div
-                              className={`leave-status leave-status-${l.status}`}
-                            >
-                              {l.status === "pending" && "⏳ En attente"}
-                              {l.status === "approved" && "✅ Approuvé"}
-                              {l.status === "rejected" && "❌ Refusé"}
-                            </div>
-                          </div>
-                        ))}
                       </div>
-                    </div>
-                  </div>
-                  <div className="card" style={{ marginTop: 16 }}>
-                    <h4 style={{ marginTop: 0 }}>
-                      Mes heures de présence / absence
-                    </h4>
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns:
-                          "repeat(auto-fit, minmax(180px, 1fr))",
-                        gap: 10,
-                        marginBottom: 12,
-                      }}
-                    >
-                      <div className="stat-chip">
-                        <strong>
-                          {myAttendance?.totals?.presentDays || 0}
-                        </strong>{" "}
-                        jours présents
-                      </div>
-                      <div className="stat-chip">
-                        <strong>{myAttendance?.totals?.absentDays || 0}</strong>{" "}
-                        jours absents
-                      </div>
-                      <div className="stat-chip">
-                        <strong>
-                          {myAttendance?.totals?.workedHours || 0}h
-                        </strong>{" "}
-                        travaillées
-                      </div>
-                    </div>
-                    <div className="leave-list">
-                      {(myAttendance?.rows || []).length === 0 && (
-                        <div style={{ color: "var(--muted)", fontSize: 14 }}>
-                          Aucun pointage enregistré pour le moment.
-                        </div>
-                      )}
-                      {(myAttendance?.rows || []).slice(0, 15).map((row) => (
-                        <div
-                          className="leave-item"
-                          key={`${row.id}-${row.date}`}
-                        >
-                          <div className="leave-item-dates">{row.date}</div>
-                          <div className="leave-item-reason">
-                            {row.status === "PRESENT"
-                              ? "✅ Présent"
-                              : "❌ Absent"}
-                            {row.status === "PRESENT"
-                              ? ` — ${row.hoursWorked || 0}h`
-                              : ""}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                    </article>
+                  </section>
                 </div>
               )}
 
-              {/* ── PROFILE TAB ── */}
+              {/* —— PROFILE TAB —— */}
               {empTab === "profile" && (
-                <div className="card" style={{ marginTop: 16 }}>
+                <div className="prof-page">
                   {employeeRecord ? (
-                    <div className="employee-profile">
-                      <div className="employee-profile-photo">
-                        {employeeRecord.profileImage ? (
-                          <img
-                            src={`${API.replace("/api", "")}${employeeRecord.profileImage}`}
-                            alt="profile"
-                            className="profile-photo"
-                          />
-                        ) : (
-                          <div className="profile-photo-placeholder">
-                            {employeeRecord.name
-                              ? employeeRecord.name[0].toUpperCase()
-                              : "?"}
-                          </div>
-                        )}
-                      </div>
-                      <div className="employee-profile-info">
-                        <div className="profile-name">
-                          {employeeRecord.name}
-                        </div>
-                        <div className="profile-badge">
-                          {employeeRecord.position}
-                        </div>
-                        <div className="profile-fields">
-                          {[
-                            ["Département", employeeRecord.dept],
-                            ["Statut", employeeRecord.status || "Actif"],
-                            [
-                              "Salaire",
-                              employeeRecord.salary != null &&
-                              employeeRecord.salary !== ""
-                                ? `${Number(employeeRecord.salary).toLocaleString("fr-FR")} FCFA`
-                                : null,
-                            ],
-                            ["Type de contrat", employeeRecord.contractType],
-                            ["Sexe", employeeRecord.gender],
-                            ["Téléphone", employeeRecord.phone],
-                            ["Date de naissance", employeeRecord.birthDate],
-                            ["Lieu de naissance", employeeRecord.birthPlace],
-                            ["Lieu d'habitation", employeeRecord.address],
-                            ["Email", employeeRecord.email],
-                          ].map(([label, value]) =>
-                            value ? (
-                              <div className="profile-field" key={label}>
-                                <span className="profile-field-label">
-                                  {label}
-                                </span>
-                                <span
-                                  className={`profile-field-value${label === "Statut" ? " profile-status" : ""}`}
-                                >
-                                  {value}
-                                </span>
+                    <>
+                      {/* ——— Hero banner ——— */}
+                      <div className="prof-hero">
+                        <div className="prof-hero-bg" />
+                        <div className="prof-hero-content">
+                          <div className="prof-avatar-wrap">
+                            {employeeRecord.profileImage ? (
+                              <img
+                                src={`${API.replace("/api", "")}${employeeRecord.profileImage}`}
+                                alt="profile"
+                                className="prof-avatar-img"
+                              />
+                            ) : (
+                              <div className="prof-avatar-initials">
+                                {employeeRecord.name
+                                  ? employeeRecord.name
+                                      .split(" ")
+                                      .map((w) => w[0])
+                                      .slice(0, 2)
+                                      .join("")
+                                      .toUpperCase()
+                                  : "?"}
                               </div>
-                            ) : null,
+                            )}
+                            <span className="prof-avatar-status" />
+                          </div>
+                          <div className="prof-hero-info">
+                            <h2 className="prof-hero-name">
+                              {employeeRecord.name}
+                            </h2>
+                            <div className="prof-hero-meta">
+                              <span className="prof-hero-badge">
+                                {employeeRecord.position || "Employé"}
+                              </span>
+                              {employeeRecord.dept && (
+                                <span className="prof-hero-dept">
+                                   {employeeRecord.dept}
+                                </span>
+                              )}
+                              <span className="prof-hero-status-chip">
+                                ✓ {employeeRecord.status || "Actif"}
+                              </span>
+                            </div>
+                            {employeeRecord.email && (
+                              <p className="prof-hero-email">
+                                 {employeeRecord.email}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* ——— KPI cards ——— */}
+                      <div className="prof-kpi-row">
+                        {[
+                          {
+                            icon: "✓",
+                            label: "Jours présents",
+                            value: myAttendance?.totals?.presentDays ?? 0,
+                            color: "#22c55e",
+                          },
+                          {
+                            icon: "✗",
+                            label: "Jours absents",
+                            value: myAttendance?.totals?.absentDays ?? 0,
+                            color: "#ef4444",
+                          },
+                          {
+                            icon: "⏱️",
+                            label: "Heures travaillées",
+                            value: `${myAttendance?.totals?.workedHours ?? 0} h`,
+                            color: "#3b82f6",
+                          },
+                          {
+                            icon: "",
+                            label: "Congés restants",
+                            value: `${leaveAvailable?.annualLeaveAvailable ?? "—"} j`,
+                            color: "#a855f7",
+                          },
+                          {
+                            icon: "",
+                            label: "Contrats actifs",
+                            value: activeContracts,
+                            color: "#f59e0b",
+                          },
+                        ].map((kpi) => (
+                          <div className="prof-kpi-card" key={kpi.label}>
+                            <div
+                              className="prof-kpi-icon"
+                              style={{ background: kpi.color + "22", color: kpi.color }}
+                            >
+                              {kpi.icon}
+                            </div>
+                            <div className="prof-kpi-val">{kpi.value}</div>
+                            <div className="prof-kpi-label">{kpi.label}</div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* ——— Charts row ——— */}
+                      <div className="prof-charts-row">
+                        {/* Donut : Présence / Absence */}
+                        <div className="prof-chart-card">
+                          <div className="prof-chart-title">
+                             Présence vs Absence
+                          </div>
+                          {(myAttendance?.totals?.presentDays ?? 0) +
+                            (myAttendance?.totals?.absentDays ?? 0) >
+                          0 ? (
+                            <ResponsiveContainer width="100%" height={220}>
+                              <PieChart>
+                                <Pie
+                                  data={[
+                                    {
+                                      name: "Présents",
+                                      value:
+                                        myAttendance?.totals?.presentDays ?? 0,
+                                    },
+                                    {
+                                      name: "Absents",
+                                      value:
+                                        myAttendance?.totals?.absentDays ?? 0,
+                                    },
+                                  ]}
+                                  cx="50%"
+                                  cy="50%"
+                                  innerRadius={60}
+                                  outerRadius={90}
+                                  paddingAngle={4}
+                                  dataKey="value"
+                                >
+                                  <Cell fill="#22c55e" />
+                                  <Cell fill="#ef4444" />
+                                </Pie>
+                                <Tooltip
+                                  formatter={(v) => [`${v} jour(s)`, ""]}
+                                />
+                                <Legend />
+                              </PieChart>
+                            </ResponsiveContainer>
+                          ) : (
+                            <div className="prof-chart-empty">
+                              Aucun pointage enregistré
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Bar : Statuts des demandes de congé */}
+                        <div className="prof-chart-card">
+                          <div className="prof-chart-title">
+                             Demandes de congé
+                          </div>
+                          {leaves.length > 0 ? (
+                            <ResponsiveContainer width="100%" height={220}>
+                              <BarChart
+                                data={[
+                                  {
+                                    name: "Approuvées",
+                                    total: leaves.filter(
+                                      (l) => l.status === "approved",
+                                    ).length,
+                                  },
+                                  {
+                                    name: "En attente",
+                                    total: leaves.filter(
+                                      (l) => l.status === "pending",
+                                    ).length,
+                                  },
+                                  {
+                                    name: "Rejetées",
+                                    total: leaves.filter(
+                                      (l) => l.status === "rejected",
+                                    ).length,
+                                  },
+                                ]}
+                                barSize={36}
+                              >
+                                <CartesianGrid
+                                  strokeDasharray="3 3"
+                                  stroke="rgba(0,0,0,0.06)"
+                                />
+                                <XAxis
+                                  dataKey="name"
+                                  tick={{ fontSize: 12 }}
+                                  axisLine={false}
+                                  tickLine={false}
+                                />
+                                <YAxis
+                                  allowDecimals={false}
+                                  axisLine={false}
+                                  tickLine={false}
+                                  tick={{ fontSize: 12 }}
+                                />
+                                <Tooltip
+                                  formatter={(v) => [`${v} demande(s)`, ""]}
+                                />
+                                <Bar dataKey="total" radius={[6, 6, 0, 0]}>
+                                  <Cell fill="#22c55e" />
+                                  <Cell fill="#f59e0b" />
+                                  <Cell fill="#ef4444" />
+                                </Bar>
+                              </BarChart>
+                            </ResponsiveContainer>
+                          ) : (
+                            <div className="prof-chart-empty">
+                              Aucune demande de congé
+                            </div>
                           )}
                         </div>
                       </div>
-                    </div>
+
+                      {/* ——— Progress bars ——— */}
+                      <div className="prof-progress-card">
+                        <div className="prof-chart-title">
+                          ðŸ“ˆ Indicateurs personnels
+                        </div>
+                        <div className="prof-progress-list">
+                          {[
+                            {
+                              label: "Indice de présence",
+                              value: personalIndex,
+                              max: 100,
+                              color: "linear-gradient(90deg,#3b82f6,#06b6d4)",
+                              suffix: "%",
+                            },
+                            {
+                              label: `Congés annuels utilisés (${leaveAvailable?.annualLeaveUsed ?? 0} / ${leaveAvailable?.annualLeaveAllowed ?? 22})`,
+                              value: leaveAvailable?.annualLeaveUsed ?? 0,
+                              max: leaveAvailable?.annualLeaveAllowed ?? 22,
+                              color: "linear-gradient(90deg,#a855f7,#ec4899)",
+                              suffix: " j",
+                            },
+                            {
+                              label: `Permissions utilisées (${leaveAvailable?.permissionDaysUsed ?? 0} / ${leaveAvailable?.permissionDaysAllowed ?? 5})`,
+                              value: leaveAvailable?.permissionDaysUsed ?? 0,
+                              max: leaveAvailable?.permissionDaysAllowed ?? 5,
+                              color: "linear-gradient(90deg,#f59e0b,#ef4444)",
+                              suffix: " j",
+                            },
+                          ].map((bar) => {
+                            const pct =
+                              bar.max > 0
+                                ? Math.min(
+                                    100,
+                                    Math.round((bar.value / bar.max) * 100),
+                                  )
+                                : 0;
+                            return (
+                              <div key={bar.label} className="prof-progress-item">
+                                <div className="prof-progress-header">
+                                  <span>{bar.label}</span>
+                                  <span>
+                                    {bar.value}
+                                    {bar.suffix}
+                                  </span>
+                                </div>
+                                <div className="prof-progress-track">
+                                  <div
+                                    className="prof-progress-fill"
+                                    style={{
+                                      width: `${pct}%`,
+                                      background: bar.color,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* ——— Personal info grid ——— */}
+                      <div className="prof-info-card">
+                        <div className="prof-chart-title">
+                          ðŸªª Informations personnelles
+                        </div>
+                        <div className="prof-info-grid">
+                          {[
+                            {
+                              icon: "",
+                              label: "Nom complet",
+                              value: employeeRecord.name,
+                            },
+                            {
+                              icon: "ðŸ’¼",
+                              label: "Poste",
+                              value: employeeRecord.position,
+                            },
+                            {
+                              icon: "ðŸ¢",
+                              label: "Département",
+                              value: employeeRecord.dept,
+                            },
+                            {
+                              icon: "ðŸ“‘",
+                              label: "Type de contrat",
+                              value: employeeRecord.contractType,
+                            },
+                            {
+                              icon: "âš§",
+                              label: "Sexe",
+                              value: employeeRecord.gender,
+                            },
+                            {
+                              icon: "ðŸ“ž",
+                              label: "Téléphone",
+                              value: employeeRecord.phone,
+                            },
+                            {
+                              icon: "ðŸŽ‚",
+                              label: "Date de naissance",
+                              value: employeeRecord.birthDate,
+                            },
+                            {
+                              icon: "ðŸ“",
+                              label: "Lieu de naissance",
+                              value: employeeRecord.birthPlace,
+                            },
+                            {
+                              icon: "",
+                              label: "Adresse",
+                              value: employeeRecord.address,
+                            },
+                            {
+                              icon: "",
+                              label: "Email",
+                              value: employeeRecord.email,
+                            },
+                            {
+                              icon: "ðŸ’°",
+                              label: "Salaire",
+                              value:
+                                employeeRecord.salary != null &&
+                                employeeRecord.salary !== ""
+                                  ? `${Number(employeeRecord.salary).toLocaleString("fr-FR")} FCFA`
+                                  : null,
+                            },
+                          ]
+                            .filter((f) => f.value)
+                            .map((f) => (
+                              <div className="prof-info-item" key={f.label}>
+                                <div className="prof-info-icon">{f.icon}</div>
+                                <div>
+                                  <div className="prof-info-label">
+                                    {f.label}
+                                  </div>
+                                  <div className="prof-info-value">
+                                    {f.value}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                        </div>
+                      </div>
+                    </>
                   ) : (
-                    <div className="profile-not-linked">
-                      <div style={{ fontSize: 36, marginBottom: 8 }}>⚠️</div>
-                      <div style={{ fontWeight: 600, marginBottom: 4 }}>
+                    <div className="prof-not-linked">
+                      <div className="prof-not-linked-icon">âš ï¸</div>
+                      <div className="prof-not-linked-title">
                         Fiche non liée
                       </div>
-                      <div style={{ color: "var(--muted)", fontSize: 14 }}>
+                      <div className="prof-not-linked-desc">
                         Contactez le service RH en leur donnant votre adresse
-                        email.
+                        email afin qu'ils puissent lier votre compte à votre
+                        fiche employé.
                       </div>
                     </div>
                   )}
                 </div>
               )}
 
-              {/* ── CONTRACTS TAB ── */}
+              {/* —— CONTRACTS TAB —— */}
               {empTab === "contracts" && (
-                <div style={{ marginTop: 16 }}>
+                <div className="contracts-page">
                   {contracts.length === 0 ? (
-                    <div className="card">
-                      <div
-                        style={{
-                          color: "var(--muted)",
-                          textAlign: "center",
-                          padding: 24,
-                        }}
-                      >
-                        Aucun contrat enregistré pour votre compte.
-                      </div>
+                    <div className="contracts-empty">
+                      <div className="contracts-empty-icon"></div>
+                      <div className="contracts-empty-text">Aucun contrat enregistré pour votre compte.</div>
                     </div>
                   ) : (
                     <>
-                      {contracts
-                        .filter((c) => c.isActive)
-                        .map((c) => (
-                          <div
-                            className="card contract-card contract-active"
-                            key={c.id}
-                          >
-                            <div className="contract-badge">
-                              Contrat actif ✅
-                            </div>
-                            <div className="contract-type">{c.type}</div>
-                            <div className="contract-dates">
-                              <span>Début : {c.startDate || "—"}</span>
-                              {c.endDate && <span>Fin : {c.endDate}</span>}
-                            </div>
-                            {c.notes && (
-                              <div className="contract-notes">{c.notes}</div>
-                            )}
-                          </div>
-                        ))}
+                      {contracts.filter((c) => c.isActive).length > 0 && (
+                        <>
+                          <div className="contracts-section-label">Contrat en cours</div>
+                          {contracts
+                            .filter((c) => c.isActive)
+                            .map((c) => (
+                              <div className="contract-card contract-active" key={c.id}>
+                                <div className="contract-badge">✓ Contrat actif</div>
+                                <div className="contract-type">{c.type}</div>
+                                <div className="contract-dates">
+                                  <span>ðŸ“… DébutÂ : {c.startDate || "—"}</span>
+                                  {c.endDate && <span>ðŸ FinÂ : {c.endDate}</span>}
+                                </div>
+                                {c.notes && <div className="contract-notes">{c.notes}</div>}
+                              </div>
+                            ))}
+                        </>
+                      )}
                       {contracts.filter((c) => !c.isActive).length > 0 && (
                         <>
-                          <h4
-                            style={{
-                              marginTop: 16,
-                              marginBottom: 8,
-                              color: "var(--muted)",
-                            }}
-                          >
-                            Contrats précédents
-                          </h4>
+                          <div className="contracts-section-label">Contrats précédents</div>
                           {contracts
                             .filter((c) => !c.isActive)
                             .map((c) => (
-                              <div className="card contract-card" key={c.id}>
+                              <div className="contract-card" key={c.id}>
                                 <div className="contract-type">{c.type}</div>
                                 <div className="contract-dates">
-                                  <span>Début : {c.startDate || "—"}</span>
-                                  {c.endDate && <span>Fin : {c.endDate}</span>}
+                                  <span>ðŸ“… DébutÂ : {c.startDate || "—"}</span>
+                                  {c.endDate && <span>ðŸ FinÂ : {c.endDate}</span>}
                                 </div>
-                                {c.notes && (
-                                  <div className="contract-notes">
-                                    {c.notes}
-                                  </div>
-                                )}
+                                {c.notes && <div className="contract-notes">{c.notes}</div>}
                               </div>
                             ))}
                         </>
@@ -1870,127 +1894,100 @@ function App() {
                 </div>
               )}
 
-              {/* ── SETTINGS TAB ── */}
+              {/* —— SETTINGS TAB —— */}
               {empTab === "settings" && (
-                <div className="grid-2" style={{ marginTop: 16 }}>
-                  <div className="card">
-                    <h3 style={{ marginTop: 0 }}>Informations personnelles</h3>
-                    <form
-                      onSubmit={handleSaveSettings}
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 12,
-                      }}
-                    >
+                <div className="settings-page">
+                  <div className="settings-section">
+                    <div className="settings-section-header">
+                      <div className="settings-section-icon"></div>
                       <div>
-                        <label className="form-label">Nom complet</label>
-                        <input
-                          className="input"
-                          value={settingsForm.name}
-                          onChange={(e) =>
-                            setSettingsForm({
-                              ...settingsForm,
-                              name: e.target.value,
-                            })
-                          }
-                        />
+                        <div className="settings-section-title">Informations personnelles</div>
+                        <div className="settings-section-desc">Mettez à jour votre nom, téléphone et adresse</div>
                       </div>
-                      <div>
-                        <label className="form-label">Téléphone</label>
-                        <input
-                          className="input"
-                          value={settingsForm.phone}
-                          onChange={(e) =>
-                            setSettingsForm({
-                              ...settingsForm,
-                              phone: e.target.value,
-                            })
-                          }
-                          placeholder="+225 07 07 07 07"
-                        />
-                      </div>
-                      <div>
-                        <label className="form-label">
-                          Lieu d&apos;habitation
-                        </label>
-                        <input
-                          className="input"
-                          value={settingsForm.address}
-                          onChange={(e) =>
-                            setSettingsForm({
-                              ...settingsForm,
-                              address: e.target.value,
-                            })
-                          }
-                          placeholder="Cocody, Abidjan"
-                        />
-                      </div>
-                      <button className="btn btn-primary" type="submit">
-                        Enregistrer les modifications
-                      </button>
-                    </form>
+                    </div>
+                    <div className="settings-section-body">
+                      <form onSubmit={handleSaveSettings} className="settings-form">
+                        <div>
+                          <label className="form-label">Nom complet</label>
+                          <input
+                            className="input"
+                            value={settingsForm.name}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label">Téléphone</label>
+                          <input
+                            className="input"
+                            value={settingsForm.phone}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, phone: e.target.value })}
+                            placeholder="+225 07 07 07 07"
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label">Lieu d&apos;habitation</label>
+                          <input
+                            className="input"
+                            value={settingsForm.address}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, address: e.target.value })}
+                            placeholder="Cocody, Abidjan"
+                          />
+                        </div>
+                        <button className="btn btn-primary" type="submit">
+                          Enregistrer les modifications
+                        </button>
+                      </form>
+                    </div>
                   </div>
-                  <div className="card">
-                    <h3 style={{ marginTop: 0 }}>Changer le mot de passe</h3>
-                    <form
-                      onSubmit={handleChangePassword}
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 12,
-                      }}
-                    >
+                  <div className="settings-section">
+                    <div className="settings-section-header">
+                      <div className="settings-section-icon">ðŸ”’</div>
                       <div>
-                        <label className="form-label">
-                          Mot de passe actuel
-                        </label>
-                        <input
-                          className="input"
-                          type="password"
-                          value={pwdForm.current}
-                          onChange={(e) =>
-                            setPwdForm({ ...pwdForm, current: e.target.value })
-                          }
-                        />
+                        <div className="settings-section-title">Sécurité du compte</div>
+                        <div className="settings-section-desc">Modifiez votre mot de passe de connexion</div>
                       </div>
-                      <div>
-                        <label className="form-label">
-                          Nouveau mot de passe
-                        </label>
-                        <input
-                          className="input"
-                          type="password"
-                          value={pwdForm.next}
-                          onChange={(e) =>
-                            setPwdForm({ ...pwdForm, next: e.target.value })
-                          }
-                        />
-                      </div>
-                      <div>
-                        <label className="form-label">
-                          Confirmer le nouveau mot de passe
-                        </label>
-                        <input
-                          className="input"
-                          type="password"
-                          value={pwdForm.confirm}
-                          onChange={(e) =>
-                            setPwdForm({ ...pwdForm, confirm: e.target.value })
-                          }
-                        />
-                      </div>
-                      <button className="btn btn-primary" type="submit">
-                        Modifier le mot de passe
-                      </button>
-                    </form>
+                    </div>
+                    <div className="settings-section-body">
+                      <form onSubmit={handleChangePassword} className="settings-form">
+                        <div>
+                          <label className="form-label">Mot de passe actuel</label>
+                          <input
+                            className="input"
+                            type="password"
+                            value={pwdForm.current}
+                            onChange={(e) => setPwdForm({ ...pwdForm, current: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label">Nouveau mot de passe</label>
+                          <input
+                            className="input"
+                            type="password"
+                            value={pwdForm.next}
+                            onChange={(e) => setPwdForm({ ...pwdForm, next: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label">Confirmer le nouveau mot de passe</label>
+                          <input
+                            className="input"
+                            type="password"
+                            value={pwdForm.confirm}
+                            onChange={(e) => setPwdForm({ ...pwdForm, confirm: e.target.value })}
+                          />
+                        </div>
+                        <button className="btn btn-primary" type="submit">
+                          Modifier le mot de passe
+                        </button>
+                      </form>
+                    </div>
                   </div>
                 </div>
               )}
             </>
           )}
 
-          {/* ════ RH VIEW (TABS) ════ */}
+          {/* ==== RH VIEW (TABS) ==== */}
           {isRhWorkspace && (
             <>
               <div className="emp-tab-bar" style={{ marginTop: 16 }}>
@@ -2008,9 +2005,16 @@ function App() {
 
               {rhTab === "addEmployee" && (
                 <div className="card" style={{ marginTop: 18 }}>
-                  <h3 style={{ marginTop: 0 }}>
-                    {editingId ? "Modifier l'employé" : "Ajouter un employé"}
-                  </h3>
+                  <div className="card-header">
+                    <div>
+                      <div className="card-title">
+                        {editingId ? "âœï¸ Modifier l'employé" : "âž• Ajouter un employé"}
+                      </div>
+                      <div className="card-subtitle">
+                        {editingId ? "Modifiez les informations du collaborateur" : "Enregistrez un nouveau collaborateur dans le système"}
+                      </div>
+                    </div>
+                  </div>
                   <form
                     onSubmit={(e) =>
                       editingId ? handleUpdateEmployee(e) : handleAddEmployee(e)
@@ -2077,7 +2081,7 @@ function App() {
 
                   <div className="leave-list">
                     {attendanceReport.length === 0 && (
-                      <div style={{ color: "var(--muted)", fontSize: 14 }}>
+                      <div style={{ color: "var(--text-muted)", fontSize: 14 }}>
                         Aucun pointage sur cette période.
                       </div>
                     )}
@@ -2102,15 +2106,15 @@ function App() {
 
               {rhTab === "attendance" && (
                 <div className="card" style={{ marginTop: 18 }}>
-                  <h3 style={{ marginTop: 0 }}>Pointage de présence</h3>
+                  <div className="card-header">
+                    <div>
+                      <div className="card-title"> Pointage de présence</div>
+                      <div className="card-subtitle">Enregistrez les présences et absences des employés</div>
+                    </div>
+                  </div>
                   <form
                     onSubmit={markAttendance}
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns:
-                        "repeat(auto-fit, minmax(170px, 1fr))",
-                      gap: 10,
-                    }}
+                    className="filter-bar"
                   >
                     <select
                       className="input"
@@ -2179,18 +2183,21 @@ function App() {
 
               {rhTab === "employeesList" && (
                 <div className="card" style={{ marginTop: 18 }}>
-                  <h3 style={{ marginTop: 0 }}>
-                    Liste des employés enregistrés
-                  </h3>
+                  <div className="card-header">
+                    <div>
+                      <div className="card-title">ðŸ‘¥ Liste des employés</div>
+                      <div className="card-subtitle">{employees.length} collaborateur{employees.length !== 1 ? "s" : ""} enregistré{employees.length !== 1 ? "s" : ""}</div>
+                    </div>
+                  </div>
+                  <div style={{ overflowX: "auto" }}>
                   <table className="table">
                     <thead>
                       <tr>
-                        <th>Photo</th>
-                        <th>Nom</th>
+                        <th>Employé</th>
                         <th>Poste</th>
                         <th>Département</th>
                         <th>Salaire</th>
-                        <th>Contrat en vigueur</th>
+                        <th>Contrat</th>
                         <th>Email</th>
                         <th>Actions</th>
                       </tr>
@@ -2198,7 +2205,7 @@ function App() {
                     <tbody>
                       {employees.length === 0 && (
                         <tr>
-                          <td colSpan="8" style={{ color: "var(--muted)" }}>
+                          <td colSpan="7" style={{ color: "var(--text-muted)" }}>
                             Aucun employé enregistré.
                           </td>
                         </tr>
@@ -2206,29 +2213,21 @@ function App() {
                       {employees.map((e) => (
                         <tr key={e.id}>
                           <td>
-                            {e.profileImage ? (
-                              <img
-                                src={`${API.replace("/api", "")}${e.profileImage}`}
-                                alt="p"
-                                style={{
-                                  width: 44,
-                                  height: 44,
-                                  objectFit: "cover",
-                                  borderRadius: 8,
-                                }}
-                              />
-                            ) : (
-                              <div
-                                style={{
-                                  width: 44,
-                                  height: 44,
-                                  background: "#f1f5f9",
-                                  borderRadius: 8,
-                                }}
-                              />
-                            )}
+                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                              {e.profileImage ? (
+                                <img
+                                  src={`${API.replace("/api", "")}${e.profileImage}`}
+                                  alt="p"
+                                  style={{ width: 38, height: 38, objectFit: "cover", borderRadius: "50%", flexShrink: 0 }}
+                                />
+                              ) : (
+                                <div className="emp-avatar-sm">
+                                  {(e.name || "?").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+                                </div>
+                              )}
+                              <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{e.name || "—"}</span>
+                            </div>
                           </td>
-                          <td>{e.name || "—"}</td>
                           <td>{e.position || "—"}</td>
                           <td>{e.dept || "—"}</td>
                           <td>
@@ -2241,7 +2240,7 @@ function App() {
                               {e.contractType || "—"}
                             </span>
                           </td>
-                          <td style={{ fontSize: 12, color: "var(--muted)" }}>
+                          <td style={{ fontSize: 12, color: "var(--text-muted)" }}>
                             {e.email || "—"}
                           </td>
                           <td>
@@ -2266,19 +2265,24 @@ function App() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               )}
             </>
           )}
 
-          {/* ════ MANAGER VIEW ════ */}
+          {/* ==== MANAGER VIEW ==== */}
           {role === "manager" && (
             <div className="grid-2" style={{ marginTop: 18 }}>
               <div>
                 <div className="card">
-                  <h3 style={{ marginTop: 0 }}>
-                    {editingId ? "Modifier l'employé" : "Ajouter un employé"}
-                  </h3>
+                  <div className="card-header">
+                    <div>
+                      <div className="card-title">
+                        {editingId ? "âœï¸ Modifier l'employé" : "âž• Ajouter un employé"}
+                      </div>
+                    </div>
+                  </div>
                   <form
                     onSubmit={(e) =>
                       editingId ? handleUpdateEmployee(e) : handleAddEmployee(e)
@@ -2299,11 +2303,16 @@ function App() {
                   </form>
                 </div>
                 <div className="card" style={{ marginTop: 16 }}>
+                  <div className="card-header">
+                    <div>
+                      <div className="card-title">ðŸ‘¥ Collaborateurs ({employees.length})</div>
+                    </div>
+                  </div>
+                  <div style={{ overflowX: "auto" }}>
                   <table className="table">
                     <thead>
                       <tr>
-                        <th>Photo</th>
-                        <th>Nom</th>
+                        <th>Employé</th>
                         <th>Poste</th>
                         <th>Dépt</th>
                         <th>Contrat</th>
@@ -2315,29 +2324,21 @@ function App() {
                       {employees.map((e) => (
                         <tr key={e.id}>
                           <td>
-                            {e.profileImage ? (
-                              <img
-                                src={`${API.replace("/api", "")}${e.profileImage}`}
-                                alt="p"
-                                style={{
-                                  width: 48,
-                                  height: 48,
-                                  objectFit: "cover",
-                                  borderRadius: 8,
-                                }}
-                              />
-                            ) : (
-                              <div
-                                style={{
-                                  width: 48,
-                                  height: 48,
-                                  background: "#f1f5f9",
-                                  borderRadius: 8,
-                                }}
-                              />
-                            )}
+                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                              {e.profileImage ? (
+                                <img
+                                  src={`${API.replace("/api", "")}${e.profileImage}`}
+                                  alt="p"
+                                  style={{ width: 38, height: 38, objectFit: "cover", borderRadius: "50%", flexShrink: 0 }}
+                                />
+                              ) : (
+                                <div className="emp-avatar-sm">
+                                  {(e.name || "?").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+                                </div>
+                              )}
+                              <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{e.name}</span>
+                            </div>
                           </td>
-                          <td>{e.name}</td>
                           <td>{e.position}</td>
                           <td>{e.dept}</td>
                           <td>
@@ -2345,20 +2346,20 @@ function App() {
                               {e.contractType || "—"}
                             </span>
                           </td>
-                          <td style={{ fontSize: 12, color: "var(--muted)" }}>
+                          <td style={{ fontSize: 12, color: "var(--text-muted)" }}>
                             {e.email || "—"}
                           </td>
                           <td>
                             <button
-                              className="btn"
+                              className="btn btn-sm"
                               onClick={() => handleEditClick(e)}
                             >
                               Modifier
                             </button>
                             <button
-                              className="btn btn-danger"
+                              className="btn btn-danger btn-sm"
                               onClick={() => handleDelete(e.id)}
-                              style={{ marginLeft: 8 }}
+                              style={{ marginLeft: 6 }}
                             >
                               Supprimer
                             </button>
@@ -2367,20 +2368,20 @@ function App() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               </div>
               <div>
                 <div className="card" style={{ marginBottom: 16 }}>
-                  <h3 style={{ marginTop: 0 }}>Pointage de présence (RH)</h3>
+                  <div className="card-header">
+                    <div>
+                      <div className="card-title"> Pointage &amp; Absenteisme</div>
+                    </div>
+                  </div>
                   <form
                     onSubmit={markAttendance}
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns:
-                        "repeat(auto-fit, minmax(170px, 1fr))",
-                      gap: 10,
-                      marginBottom: 12,
-                    }}
+                    className="filter-bar"
+                    style={{ marginBottom: 12 }}
                   >
                     <select
                       className="input"
@@ -2445,16 +2446,8 @@ function App() {
                     </button>
                   </form>
 
-                  <h4 style={{ marginTop: 0 }}>Rapport d'absentéisme</h4>
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns:
-                        "repeat(auto-fit, minmax(170px, 1fr))",
-                      gap: 10,
-                      marginBottom: 10,
-                    }}
-                  >
+                  <div style={{ marginTop: 12, marginBottom: 6, fontWeight: 700, fontSize: 13, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.6px" }}>Rapport d'absentéisme</div>
+                  <div className="filter-bar">
                     <input
                       className="input"
                       type="date"
@@ -2478,42 +2471,46 @@ function App() {
                       }
                     />
                     <button
-                      className="btn"
+                      className="btn btn-primary"
                       type="button"
                       onClick={fetchAttendanceReport}
                     >
-                      Charger le rapport
+                      Charger
                     </button>
                   </div>
 
-                  <div className="leave-list">
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
                     {attendanceReport.length === 0 && (
-                      <div style={{ color: "var(--muted)", fontSize: 14 }}>
+                      <div style={{ color: "var(--text-muted)", fontSize: 14 }}>
                         Aucun pointage sur cette période.
                       </div>
                     )}
                     {attendanceReport.map((row) => (
-                      <div className="leave-item" key={row.employeeId}>
-                        <div className="leave-item-dates">
-                          {row.employeeName}
+                      <div className="absenteeism-card" key={row.employeeId}>
+                        <div>
+                          <div className="absenteeism-name">{row.employeeName}</div>
+                          <div className="absenteeism-stats">
+                            <span>✓ <strong>{row.presentDays || 0}</strong> j prés.</span>
+                            <span>✗ <strong>{row.absentDays || 0}</strong> j abs.</span>
+                            <span>⏱️ <strong>{row.workedHours || 0}h</strong></span>
+                          </div>
                         </div>
-                        <div className="leave-item-reason">
-                          Présence: <strong>{row.presentDays || 0}</strong> j |
-                          Absence: <strong>{row.absentDays || 0}</strong> j |
-                          Heures: <strong>{row.workedHours || 0}h</strong>
-                        </div>
-                        <div className="leave-status leave-status-pending">
-                          Taux d'absentéisme: {row.absenteeismRate || 0}%
+                        <div className="absenteeism-rate">
+                          {row.absenteeismRate || 0}%
                         </div>
                       </div>
                     ))}
                   </div>
                 </div>
                 <div className="card">
-                  <h3 style={{ marginTop: 0 }}>Demandes de congé</h3>
+                  <div className="card-header">
+                    <div>
+                      <div className="card-title">ðŸ—“ï¸ Demandes de congé</div>
+                    </div>
+                  </div>
                   <div className="leave-list">
                     {leaves.length === 0 && (
-                      <div style={{ color: "var(--muted)", fontSize: 14 }}>
+                      <div style={{ color: "var(--text-muted)", fontSize: 14 }}>
                         Aucune demande.
                       </div>
                     )}
@@ -2528,7 +2525,7 @@ function App() {
                         >
                           <div>
                             <div className="leave-item-dates">
-                              {l.startDate} → {l.endDate}{" "}
+                              {l.startDate} â†’ {l.endDate}{" "}
                               <span className="leave-days">({l.days}j)</span>
                             </div>
                             {l.leaveType && (
@@ -2541,7 +2538,7 @@ function App() {
                             </div>
                             {(l.interimName || l.interimFunction) && (
                               <div className="leave-item-interim">
-                                🔄 Intérimaire :{" "}
+                                ðŸ”„ Intérimaire :{" "}
                                 <strong>{l.interimName}</strong>
                                 {l.interimFunction
                                   ? ` — ${l.interimFunction}`
@@ -2573,8 +2570,8 @@ function App() {
                                 className={`leave-status leave-status-${l.status}`}
                               >
                                 {l.status === "approved"
-                                  ? "✅ Approuvé"
-                                  : "❌ Refusé"}
+                                  ? "✓ Approuvé"
+                                  : "✗ Refusé"}
                               </span>
                             )}
                           </div>
@@ -2587,14 +2584,21 @@ function App() {
             </div>
           )}
 
-          {/* ════ ADMIN VIEW ════ */}
+          {/* ==== ADMIN VIEW ==== */}
           {role === "admin" && !isRhWorkspace && (
             <div className="grid-2" style={{ marginTop: 18 }}>
               <div>
                 <div className="card">
-                  <h3 style={{ marginTop: 0 }}>
-                    {editingId ? "Modifier l'employé" : "Ajouter un employé"}
-                  </h3>
+                  <div className="card-header">
+                    <div>
+                      <div className="card-title">
+                        {editingId ? "✏️ Modifier l'employé" : "➕ Ajouter un employé"}
+                      </div>
+                      <div className="card-subtitle">
+                        {editingId ? "Modifiez les informations du collaborateur" : "Enregistrez un nouveau collaborateur"}
+                      </div>
+                    </div>
+                  </div>
                   <form
                     onSubmit={(e) =>
                       editingId ? handleUpdateEmployee(e) : handleAddEmployee(e)
@@ -2615,11 +2619,17 @@ function App() {
                   </form>
                 </div>
                 <div className="card" style={{ marginTop: 16 }}>
+                  <div className="card-header">
+                    <div>
+                      <div className="card-title">👥 Tous les employés</div>
+                      <div className="card-subtitle">{employees.length} collaborateur{employees.length !== 1 ? "s" : ""}</div>
+                    </div>
+                  </div>
+                  <div style={{ overflowX: "auto" }}>
                   <table className="table">
                     <thead>
                       <tr>
-                        <th>Photo</th>
-                        <th>Nom</th>
+                        <th>Employé</th>
                         <th>Poste</th>
                         <th>Dépt</th>
                         <th>Contrat</th>
@@ -2632,31 +2642,23 @@ function App() {
                       {employees.map((e) => (
                         <tr key={e.id}>
                           <td>
-                            {e.profileImage ? (
-                              <img
-                                src={`${API.replace("/api", "")}${e.profileImage}`}
-                                alt="p"
-                                style={{
-                                  width: 48,
-                                  height: 48,
-                                  objectFit: "cover",
-                                  borderRadius: 8,
-                                }}
-                              />
-                            ) : (
-                              <div
-                                style={{
-                                  width: 48,
-                                  height: 48,
-                                  background: "#f1f5f9",
-                                  borderRadius: 8,
-                                }}
-                              />
-                            )}
+                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                              {e.profileImage ? (
+                                <img
+                                  src={`${API.replace("/api", "")}${e.profileImage}`}
+                                  alt="p"
+                                  style={{ width: 38, height: 38, objectFit: "cover", borderRadius: "50%", flexShrink: 0 }}
+                                />
+                              ) : (
+                                <div className="emp-avatar-sm">
+                                  {(e.name || "?").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+                                </div>
+                              )}
+                              <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{e.name}</span>
+                            </div>
                           </td>
-                          <td>{e.name}</td>
-                          <td>{e.position}</td>
-                          <td>{e.dept}</td>
+                          <td>{e.position || "—"}</td>
+                          <td>{e.dept || "—"}</td>
                           <td>
                             <span className="contract-tag">
                               {e.contractType || "—"}
@@ -2664,24 +2666,24 @@ function App() {
                           </td>
                           <td>
                             {e.salary != null && e.salary !== ""
-                              ? Number(e.salary).toLocaleString("fr-FR")
+                              ? `${Number(e.salary).toLocaleString("fr-FR")} FCFA`
                               : "—"}
                           </td>
-                          <td style={{ fontSize: 12, color: "var(--muted)" }}>
+                          <td style={{ fontSize: 12, color: "var(--text-muted)" }}>
                             {e.email || "—"}
                           </td>
                           <td>
                             <button
-                              className="btn"
+                              className="btn btn-sm"
                               onClick={() => handleEditClick(e)}
                             >
                               Modifier
                             </button>
                             {role === "admin" && (
                               <button
-                                className="btn btn-danger"
+                                className="btn btn-danger btn-sm"
                                 onClick={() => handleDelete(e.id)}
-                                style={{ marginLeft: 8 }}
+                                style={{ marginLeft: 6 }}
                               >
                                 Supprimer
                               </button>
@@ -2691,14 +2693,20 @@ function App() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               </div>
               <div>
                 <div className="card">
-                  <h3 style={{ marginTop: 0 }}>Demandes de congé</h3>
+                  <div className="card-header">
+                    <div>
+                      <div className="card-title">🗓️ Demandes de congé</div>
+                      <div className="card-subtitle">{leaves.length} demande{leaves.length !== 1 ? "s" : ""}</div>
+                    </div>
+                  </div>
                   <div className="leave-list">
                     {leaves.length === 0 && (
-                      <div style={{ color: "var(--muted)", fontSize: 14 }}>
+                      <div style={{ color: "var(--text-muted)", fontSize: 14, padding: "16px 0" }}>
                         Aucune demande.
                       </div>
                     )}
@@ -2734,19 +2742,17 @@ function App() {
                               </div>
                             )}
                           </div>
-                          <div style={{ display: "flex", gap: 6 }}>
+                          <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                             {l.status === "pending" && (
                               <>
                                 <button
-                                  className="btn btn-primary"
-                                  style={{ fontSize: 12 }}
+                                  className="btn btn-success btn-sm"
                                   onClick={() => approveLeave(l.id)}
                                 >
                                   Approuver
                                 </button>
                                 <button
-                                  className="btn"
-                                  style={{ fontSize: 12 }}
+                                  className="btn btn-sm"
                                   onClick={() => rejectLeave(l.id)}
                                 >
                                   Refuser
@@ -2802,18 +2808,18 @@ function App() {
         <div className="modal-overlay" onClick={() => setShowLeaveModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>📊 Détail de vos jours disponibles</h2>
+              <h2> Détail de vos jours disponibles</h2>
               <button
                 className="modal-close"
                 onClick={() => setShowLeaveModal(false)}
               >
-                ✕
+                ×
               </button>
             </div>
             <div className="modal-body">
               <div style={{ marginBottom: 20 }}>
                 <h3 style={{ marginTop: 0, color: "var(--primary)" }}>
-                  🏖️ Congés annuels
+                   Congés annuels
                 </h3>
                 <div
                   style={{
@@ -2830,7 +2836,7 @@ function App() {
                       textAlign: "center",
                     }}
                   >
-                    <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
                       Autorisés
                     </div>
                     <div style={{ fontSize: 20, fontWeight: 600 }}>
@@ -2845,7 +2851,7 @@ function App() {
                       textAlign: "center",
                     }}
                   >
-                    <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
                       Utilisés
                     </div>
                     <div
@@ -2866,7 +2872,7 @@ function App() {
                       textAlign: "center",
                     }}
                   >
-                    <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
                       Disponibles
                     </div>
                     <div
@@ -2884,7 +2890,7 @@ function App() {
 
               <div>
                 <h3 style={{ marginTop: 0, color: "var(--primary)" }}>
-                  📋 Permissions exceptionnelles
+                   Permissions exceptionnelles
                 </h3>
                 <div
                   style={{
@@ -2901,7 +2907,7 @@ function App() {
                       textAlign: "center",
                     }}
                   >
-                    <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
                       Autorisées
                     </div>
                     <div style={{ fontSize: 20, fontWeight: 600 }}>
@@ -2916,7 +2922,7 @@ function App() {
                       textAlign: "center",
                     }}
                   >
-                    <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
                       Utilisées
                     </div>
                     <div
@@ -2937,7 +2943,7 @@ function App() {
                       textAlign: "center",
                     }}
                   >
-                    <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
                       Disponibles
                     </div>
                     <div
@@ -2977,7 +2983,7 @@ function App() {
         >
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>🔑 Mot de passe oublié</h2>
+              <h2>ðŸ”‘ Mot de passe oublié</h2>
               <button
                 className="modal-close"
                 onClick={() => {
@@ -2986,7 +2992,7 @@ function App() {
                   setTempPassword("");
                 }}
               >
-                ✕
+                ×
               </button>
             </div>
             <div className="modal-body">
@@ -2995,7 +3001,7 @@ function App() {
                   onSubmit={handleForgotPassword}
                   style={{ display: "flex", flexDirection: "column", gap: 12 }}
                 >
-                  <p style={{ margin: 0, color: "var(--muted)", fontSize: 14 }}>
+                  <p style={{ margin: 0, color: "var(--text-muted)", fontSize: 14 }}>
                     Entrez votre adresse email pour recevoir un mot de passe
                     temporaire.
                   </p>
@@ -3025,7 +3031,7 @@ function App() {
                     textAlign: "center",
                   }}
                 >
-                  <div style={{ fontSize: 36 }}>✅</div>
+                  <div style={{ fontSize: 36 }}>✓</div>
                   <p style={{ margin: 0, fontWeight: 600 }}>
                     Mot de passe temporaire :
                   </p>
@@ -3043,7 +3049,7 @@ function App() {
                   >
                     {tempPassword}
                   </div>
-                  <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>
+                  <p style={{ margin: 0, fontSize: 13, color: "var(--text-muted)" }}>
                     Connectez-vous avec ce mot de passe puis changez-le dans les
                     paramètres.
                   </p>

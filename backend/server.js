@@ -11,29 +11,36 @@ const db = require("./db");
 
 const SECRET = process.env.JWT_SECRET || "CHANGE_THIS_SECRET_IN_PRODUCTION";
 
+const STATIC_ALLOWED_ORIGINS = new Set([
+  "https://joel87-hosy.github.io",
+  "https://www.joel87-hosy.github.io",
+]);
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  if (STATIC_ALLOWED_ORIGINS.has(origin)) return true;
+  return /^http:\/\/localhost:\d+$/.test(origin);
+}
+
+const corsOptions = {
+  origin(origin, callback) {
+    if (isAllowedOrigin(origin)) return callback(null, true);
+    return callback(new Error("Not allowed by CORS"));
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+};
+
 const app = express();
 const server = http.createServer(app);
 const io = socketIo(server, {
-  cors: {
-    origin: [
-      "http://localhost:3000",
-      "https://joel87-hosy.github.io",
-      "https://joel87-hosy.github.io/HRSuite_application-gestion",
-    ],
-    methods: ["GET", "POST"],
-    credentials: true,
-  },
+  cors: corsOptions,
   transports: ["polling", "websocket"],
   allowEIO3: true,
   pingInterval: 25000,
   pingTimeout: 60000,
 });
-app.use(
-  cors({
-    origin: ["http://localhost:3000", "https://joel87-hosy.github.io"],
-    credentials: true,
-  }),
-);
+app.use(cors(corsOptions));
 app.use(express.json());
 
 // Add no-cache headers to all GET requests
@@ -585,6 +592,59 @@ app.get("/api/leaves/my", verifyToken, (req, res) => {
         (e2, rows) => {
           if (e2) return res.status(500).json({ message: "DB error", e2 });
           res.json(rows);
+        },
+      );
+    },
+  );
+});
+
+// Returns available leave days for the currently logged-in employee
+app.get("/api/leaves/available", verifyToken, (req, res) => {
+  db.get(
+    "SELECT id, annualLeaveAllowed, permissionDaysAllowed FROM employees WHERE userId = ?",
+    [req.user.id],
+    (err, emp) => {
+      if (err) return res.status(500).json({ message: "DB error", err });
+      if (!emp)
+        return res
+          .status(404)
+          .json({ message: "Aucune fiche employé liée à ce compte" });
+
+      const annualAllowed = emp.annualLeaveAllowed || 22;
+      const permissionAllowed = emp.permissionDaysAllowed || 5;
+
+      db.all(
+        `SELECT leaveType, days FROM leaves
+         WHERE employeeId = ? AND status IN ('approved', 'pending')`,
+        [emp.id],
+        (e2, leaves) => {
+          if (e2) return res.status(500).json({ message: "DB error", e2 });
+
+          let annualUsed = 0;
+          let permissionUsed = 0;
+
+          (leaves || []).forEach((leave) => {
+            if (
+              leave.leaveType === "Congé annuel" ||
+              leave.leaveType === "Congé maladie"
+            ) {
+              annualUsed += leave.days || 0;
+            } else if (leave.leaveType === "Permission exceptionnelle") {
+              permissionUsed += leave.days || 0;
+            }
+          });
+
+          res.json({
+            annualLeaveAvailable: Math.max(0, annualAllowed - annualUsed),
+            annualLeaveUsed: annualUsed,
+            annualLeaveAllowed: annualAllowed,
+            permissionDaysAvailable: Math.max(
+              0,
+              permissionAllowed - permissionUsed,
+            ),
+            permissionDaysUsed: permissionUsed,
+            permissionDaysAllowed: permissionAllowed,
+          });
         },
       );
     },
