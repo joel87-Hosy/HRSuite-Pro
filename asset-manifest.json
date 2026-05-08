@@ -1,0 +1,15 @@
+{
+  "files": {
+    "main.css": "/HRSuite-Pro/static/css/main.56cc81b8.css",
+    "main.js": "/HRSuite-Pro/static/js/main.d5f7c47c.js",
+    "static/js/453.64aababc.chunk.js": "/HRSuite-Pro/static/js/453.64aababc.chunk.js",
+    "index.html": "/HRSuite-Pro/index.html",
+    "main.56cc81b8.css.map": "/HRSuite-Pro/static/css/main.56cc81b8.css.map",
+    "main.d5f7c47c.js.map": "/HRSuite-Pro/static/js/main.d5f7c47c.js.map",
+    "453.64aababc.chunk.js.map": "/HRSuite-Pro/static/js/453.64aababc.chunk.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.56cc81b8.css",
+    "static/js/main.d5f7c47c.js"
+  ]
+}
