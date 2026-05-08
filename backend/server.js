@@ -908,6 +908,37 @@ app.put("/api/notifications/read-all", verifyToken, (req, res) => {
   );
 });
 
+// Employee: update own employee record (name, phone, address, birthDate, birthPlace, gender + photo)
+app.put("/api/employees/me/profile", verifyToken, upload.single("profilePicture"), (req, res) => {
+  const { name, phone, address, birthDate, birthPlace, gender } = req.body;
+  const profileImage = req.file ? `/uploads/profiles/${req.file.filename}` : null;
+
+  db.get("SELECT id FROM employees WHERE userId = ?", [req.user.id], (err, emp) => {
+    if (err || !emp) return res.status(404).json({ message: "Fiche employé introuvable" });
+
+    const updates = [];
+    const params = [];
+    if (name !== undefined) { updates.push("name = ?"); params.push(name); }
+    if (phone !== undefined) { updates.push("phone = ?"); params.push(phone || null); }
+    if (address !== undefined) { updates.push("address = ?"); params.push(address || null); }
+    if (birthDate !== undefined) { updates.push("birthDate = ?"); params.push(birthDate || null); }
+    if (birthPlace !== undefined) { updates.push("birthPlace = ?"); params.push(birthPlace || null); }
+    if (gender !== undefined) { updates.push("gender = ?"); params.push(gender || null); }
+    if (profileImage) { updates.push("profileImage = ?"); params.push(profileImage); }
+
+    if (updates.length === 0) return res.json({ ok: true });
+
+    params.push(emp.id);
+    db.run(`UPDATE employees SET ${updates.join(", ")} WHERE id = ?`, params, (e) => {
+      if (e) return res.status(500).json({ message: "Erreur DB", e });
+      db.get("SELECT * FROM employees WHERE id = ?", [emp.id], (e2, row) => {
+        res.json({ ok: true, data: row });
+        broadcastEmployeeUpdate("employeeUpdated", row);
+      });
+    });
+  });
+});
+
 // Update own profile (employee settings)
 app.put("/api/profile", verifyToken, (req, res) => {
   const { name, phone, address } = req.body;

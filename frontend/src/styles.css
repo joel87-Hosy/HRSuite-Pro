@@ -1476,3 +1476,70 @@ select.input {
     padding-bottom: calc(72px + env(safe-area-inset-bottom, 8px));
   }
 }
+
+/* ============================================================
+   Profil - Edit modal & photo overlay
+   ============================================================ */
+.prof-avatar-edit-overlay {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: rgba(0,0,0,0.45);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity 0.2s;
+}
+.prof-avatar-wrap:hover .prof-avatar-edit-overlay { opacity: 1; }
+
+.prof-edit-btn { margin-left: auto; flex-shrink: 0; font-size: 13px; padding: 8px 16px; gap: 6px; }
+
+.prof-edit-modal-overlay {
+  position: fixed; inset: 0; z-index: 500;
+  background: rgba(15,23,42,0.55); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.prof-edit-modal {
+  background: #fff; border-radius: 18px;
+  width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.22); display: flex; flex-direction: column;
+}
+.prof-edit-modal-header {
+  display: flex; align-items: center; justify-content: space-between; padding: 20px 24px 0;
+}
+.prof-edit-modal-header h3 { font-size: 17px; font-weight: 700; color: #1e293b; margin: 0; }
+.prof-edit-modal-close {
+  background: none; border: none; font-size: 24px; color: #94a3b8;
+  cursor: pointer; line-height: 1; padding: 0 4px; transition: color 0.2s;
+}
+.prof-edit-modal-close:hover { color: #ef4444; }
+.prof-edit-form { padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 20px; }
+.prof-edit-photo-row { display: flex; justify-content: center; }
+.prof-edit-photo-label {
+  position: relative; cursor: pointer; display: block;
+  width: 110px; height: 110px; border-radius: 50%; overflow: hidden;
+  border: 3px dashed #c7d2fe; transition: border-color 0.2s;
+}
+.prof-edit-photo-label:hover { border-color: #4f46e5; }
+.prof-edit-photo-preview { width: 100%; height: 100%; object-fit: cover; display: block; }
+.prof-edit-photo-placeholder {
+  width: 100%; height: 100%; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 4px;
+  background: #f8fafc; color: #94a3b8; font-size: 11px; text-align: center; padding: 8px;
+}
+.prof-edit-photo-overlay-btn {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  background: rgba(79,70,229,0.82); color: #fff; font-size: 11px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 6px 0; opacity: 0; transition: opacity 0.2s;
+}
+.prof-edit-photo-label:hover .prof-edit-photo-overlay-btn { opacity: 1; }
+.prof-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 500px) { .prof-edit-grid { grid-template-columns: 1fr; } }
+.prof-edit-field { display: flex; flex-direction: column; gap: 5px; }
+.prof-edit-field label { font-size: 12.5px; font-weight: 600; color: #475569; }
+.prof-edit-error {
+  background: #fef2f2; border: 1px solid #fca5a5; color: #dc2626;
+  border-radius: 8px; padding: 10px 14px; font-size: 13px;
+}
+.prof-edit-actions { display: flex; gap: 10px; justify-content: flex-end; padding-top: 4px; }
+
+/* Profile Edit Modal */
+.prof-avatar-edit-overlay { position:absolute; inset:0; border-radius:50%; background:rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity 0.2s; }
+.prof-avatar-wrap:hover .prof-avatar-edit-overlay { opacity:1; }
