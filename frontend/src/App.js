@@ -1513,7 +1513,7 @@ function App() {
                                 </span>
                               )}
                               <span className="prof-hero-status-chip">
-                                ✓ {employeeRecord.status || "Actif"}
+                                {employeeRecord.status || "Actif"}
                               </span>
                             </div>
                             {employeeRecord.email && (
@@ -1529,19 +1529,19 @@ function App() {
                       <div className="prof-kpi-row">
                         {[
                           {
-                            icon: "✓",
+                            icon: "",
                             label: "Jours présents",
                             value: myAttendance?.totals?.presentDays ?? 0,
                             color: "#22c55e",
                           },
                           {
-                            icon: "✗",
+                            icon: "",
                             label: "Jours absents",
                             value: myAttendance?.totals?.absentDays ?? 0,
                             color: "#ef4444",
                           },
                           {
-                            icon: "⏱️",
+                            icon: "",
                             label: "Heures travaillées",
                             value: `${myAttendance?.totals?.workedHours ?? 0} h`,
                             color: "#3b82f6",
@@ -1687,7 +1687,7 @@ function App() {
                       {/* ——— Progress bars ——— */}
                       <div className="prof-progress-card">
                         <div className="prof-chart-title">
-                          ðŸ“ˆ Indicateurs personnels
+                          Indicateurs personnels
                         </div>
                         <div className="prof-progress-list">
                           {[
@@ -1747,7 +1747,7 @@ function App() {
                       {/* ——— Personal info grid ——— */}
                       <div className="prof-info-card">
                         <div className="prof-chart-title">
-                          ðŸªª Informations personnelles
+                          Informations personnelles
                         </div>
                         <div className="prof-info-grid">
                           {[
@@ -1757,37 +1757,37 @@ function App() {
                               value: employeeRecord.name,
                             },
                             {
-                              icon: "ðŸ’¼",
+                              icon: "",
                               label: "Poste",
                               value: employeeRecord.position,
                             },
                             {
-                              icon: "ðŸ¢",
+                              icon: "",
                               label: "Département",
                               value: employeeRecord.dept,
                             },
                             {
-                              icon: "ðŸ“‘",
+                              icon: "",
                               label: "Type de contrat",
                               value: employeeRecord.contractType,
                             },
                             {
-                              icon: "âš§",
+                              icon: "",
                               label: "Sexe",
                               value: employeeRecord.gender,
                             },
                             {
-                              icon: "ðŸ“ž",
+                              icon: "",
                               label: "Téléphone",
                               value: employeeRecord.phone,
                             },
                             {
-                              icon: "ðŸŽ‚",
+                              icon: "",
                               label: "Date de naissance",
                               value: employeeRecord.birthDate,
                             },
                             {
-                              icon: "ðŸ“",
+                              icon: "",
                               label: "Lieu de naissance",
                               value: employeeRecord.birthPlace,
                             },
@@ -1802,7 +1802,7 @@ function App() {
                               value: employeeRecord.email,
                             },
                             {
-                              icon: "ðŸ’°",
+                              icon: "",
                               label: "Salaire",
                               value:
                                 employeeRecord.salary != null &&
@@ -1830,7 +1830,7 @@ function App() {
                     </>
                   ) : (
                     <div className="prof-not-linked">
-                      <div className="prof-not-linked-icon">âš ï¸</div>
+                      <div className="prof-not-linked-icon"></div>
                       <div className="prof-not-linked-title">
                         Fiche non liée
                       </div>
@@ -1861,11 +1861,11 @@ function App() {
                             .filter((c) => c.isActive)
                             .map((c) => (
                               <div className="contract-card contract-active" key={c.id}>
-                                <div className="contract-badge">✓ Contrat actif</div>
+                                <div className="contract-badge">Contrat actif</div>
                                 <div className="contract-type">{c.type}</div>
                                 <div className="contract-dates">
-                                  <span>ðŸ“… DébutÂ : {c.startDate || "—"}</span>
-                                  {c.endDate && <span>ðŸ FinÂ : {c.endDate}</span>}
+                                  <span>Début : {c.startDate || "—"}</span>
+                                  {c.endDate && <span>Fin : {c.endDate}</span>}
                                 </div>
                                 {c.notes && <div className="contract-notes">{c.notes}</div>}
                               </div>
@@ -1881,8 +1881,8 @@ function App() {
                               <div className="contract-card" key={c.id}>
                                 <div className="contract-type">{c.type}</div>
                                 <div className="contract-dates">
-                                  <span>ðŸ“… DébutÂ : {c.startDate || "—"}</span>
-                                  {c.endDate && <span>ðŸ FinÂ : {c.endDate}</span>}
+                                  <span>Début : {c.startDate || "—"}</span>
+                                  {c.endDate && <span>Fin : {c.endDate}</span>}
                                 </div>
                                 {c.notes && <div className="contract-notes">{c.notes}</div>}
                               </div>
@@ -1941,7 +1941,7 @@ function App() {
                   </div>
                   <div className="settings-section">
                     <div className="settings-section-header">
-                      <div className="settings-section-icon">ðŸ”’</div>
+                      <div className="settings-section-icon"></div>
                       <div>
                         <div className="settings-section-title">Sécurité du compte</div>
                         <div className="settings-section-desc">Modifiez votre mot de passe de connexion</div>
@@ -2008,7 +2008,7 @@ function App() {
                   <div className="card-header">
                     <div>
                       <div className="card-title">
-                        {editingId ? "âœï¸ Modifier l'employé" : "âž• Ajouter un employé"}
+                        {editingId ? "Modifier l'employé" : "âž• Ajouter un employé"}
                       </div>
                       <div className="card-subtitle">
                         {editingId ? "Modifiez les informations du collaborateur" : "Enregistrez un nouveau collaborateur dans le système"}
@@ -2185,7 +2185,7 @@ function App() {
                 <div className="card" style={{ marginTop: 18 }}>
                   <div className="card-header">
                     <div>
-                      <div className="card-title">ðŸ‘¥ Liste des employés</div>
+                      <div className="card-title">Liste des employés</div>
                       <div className="card-subtitle">{employees.length} collaborateur{employees.length !== 1 ? "s" : ""} enregistré{employees.length !== 1 ? "s" : ""}</div>
                     </div>
                   </div>
@@ -2279,7 +2279,7 @@ function App() {
                   <div className="card-header">
                     <div>
                       <div className="card-title">
-                        {editingId ? "âœï¸ Modifier l'employé" : "âž• Ajouter un employé"}
+                        {editingId ? "Modifier l'employé" : "âž• Ajouter un employé"}
                       </div>
                     </div>
                   </div>
@@ -2305,7 +2305,7 @@ function App() {
                 <div className="card" style={{ marginTop: 16 }}>
                   <div className="card-header">
                     <div>
-                      <div className="card-title">ðŸ‘¥ Collaborateurs ({employees.length})</div>
+                      <div className="card-title">Collaborateurs ({employees.length})</div>
                     </div>
                   </div>
                   <div style={{ overflowX: "auto" }}>
@@ -2490,9 +2490,9 @@ function App() {
                         <div>
                           <div className="absenteeism-name">{row.employeeName}</div>
                           <div className="absenteeism-stats">
-                            <span>✓ <strong>{row.presentDays || 0}</strong> j prés.</span>
-                            <span>✗ <strong>{row.absentDays || 0}</strong> j abs.</span>
-                            <span>⏱️ <strong>{row.workedHours || 0}h</strong></span>
+                            <span><strong>{row.presentDays || 0}</strong> j prés.</span>
+                            <span><strong>{row.absentDays || 0}</strong> j abs.</span>
+                            <span><strong>{row.workedHours || 0}h</strong></span>
                           </div>
                         </div>
                         <div className="absenteeism-rate">
@@ -2505,7 +2505,7 @@ function App() {
                 <div className="card">
                   <div className="card-header">
                     <div>
-                      <div className="card-title">ðŸ—“ï¸ Demandes de congé</div>
+                      <div className="card-title">Demandes de congé</div>
                     </div>
                   </div>
                   <div className="leave-list">
@@ -2538,7 +2538,7 @@ function App() {
                             </div>
                             {(l.interimName || l.interimFunction) && (
                               <div className="leave-item-interim">
-                                ðŸ”„ Intérimaire :{" "}
+                                Intérimaire :{" "}
                                 <strong>{l.interimName}</strong>
                                 {l.interimFunction
                                   ? ` — ${l.interimFunction}`
@@ -2570,8 +2570,8 @@ function App() {
                                 className={`leave-status leave-status-${l.status}`}
                               >
                                 {l.status === "approved"
-                                  ? "✓ Approuvé"
-                                  : "✗ Refusé"}
+                                  ? "Approuvé"
+                                  : "Refusé"}
                               </span>
                             )}
                           </div>
@@ -2592,7 +2592,7 @@ function App() {
                   <div className="card-header">
                     <div>
                       <div className="card-title">
-                        {editingId ? "✏️ Modifier l'employé" : "➕ Ajouter un employé"}
+                        {editingId ? "Modifier l'employé" : "Ajouter un employé"}
                       </div>
                       <div className="card-subtitle">
                         {editingId ? "Modifiez les informations du collaborateur" : "Enregistrez un nouveau collaborateur"}
@@ -2621,7 +2621,7 @@ function App() {
                 <div className="card" style={{ marginTop: 16 }}>
                   <div className="card-header">
                     <div>
-                      <div className="card-title">👥 Tous les employés</div>
+                      <div className="card-title">Tous les employés</div>
                       <div className="card-subtitle">{employees.length} collaborateur{employees.length !== 1 ? "s" : ""}</div>
                     </div>
                   </div>
@@ -2700,7 +2700,7 @@ function App() {
                 <div className="card">
                   <div className="card-header">
                     <div>
-                      <div className="card-title">🗓️ Demandes de congé</div>
+                      <div className="card-title">Demandes de congé</div>
                       <div className="card-subtitle">{leaves.length} demande{leaves.length !== 1 ? "s" : ""}</div>
                     </div>
                   </div>
@@ -2734,7 +2734,7 @@ function App() {
                             </div>
                             {(l.interimName || l.interimFunction) && (
                               <div className="leave-item-interim">
-                                🔄 Intérimaire :{" "}
+                                Intérimaire :{" "}
                                 <strong>{l.interimName}</strong>
                                 {l.interimFunction
                                   ? ` — ${l.interimFunction}`
@@ -2764,8 +2764,8 @@ function App() {
                                 className={`leave-status leave-status-${l.status}`}
                               >
                                 {l.status === "approved"
-                                  ? "✅ Approuvé"
-                                  : "❌ Refusé"}
+                                  ? "Approuvé"
+                                  : "Refusé"}
                               </span>
                             )}
                           </div>
@@ -2983,7 +2983,7 @@ function App() {
         >
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>ðŸ”‘ Mot de passe oublié</h2>
+              <h2>Mot de passe oublié</h2>
               <button
                 className="modal-close"
                 onClick={() => {
@@ -3031,7 +3031,7 @@ function App() {
                     textAlign: "center",
                   }}
                 >
-                  <div style={{ fontSize: 36 }}>✓</div>
+                  <div style={{ fontSize: 36, color: "var(--success)" }}>OK</div>
                   <p style={{ margin: 0, fontWeight: 600 }}>
                     Mot de passe temporaire :
                   </p>
