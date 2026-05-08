@@ -1346,3 +1346,132 @@ select.input {
   .modal-content { min-width: auto; }
   .emp-special-summary-grid { grid-template-columns: 1fr 1fr; }
 }
+/* ============================================================
+   iOS - barre de navigation en bas
+   ============================================================ */
+.ios-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 880px) {
+  /* Sur iOS : masquer le hamburger */
+  .ios-device .mobile-topbar .hamburger { display: none; }
+
+  /* Barre bottom iOS visible uniquement sur mobile iOS */
+  .ios-device .ios-bottom-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 200;
+    background: #fff;
+    border-top: 1px solid #e2e8f0;
+    padding-bottom: env(safe-area-inset-bottom, 8px);
+    padding-top: 6px;
+    box-shadow: 0 -4px 24px rgba(0,0,0,0.10);
+  }
+
+  .ios-bottom-nav-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    font-size: 11px;
+    font-weight: 500;
+    color: #94a3b8;
+    padding: 6px 4px 8px;
+    cursor: pointer;
+    transition: color 0.2s;
+    gap: 4px;
+    letter-spacing: 0.2px;
+  }
+
+  .ios-bottom-nav-btn.active {
+    color: #4f46e5;
+    font-weight: 700;
+  }
+
+  .ios-bottom-nav-btn.active::after {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 4px;
+    background: #4f46e5;
+    border-radius: 50%;
+    margin-top: 2px;
+  }
+
+  /* Decaler le contenu pour ne pas etre cache par la barre iOS */
+  .ios-device .container {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 8px));
+  }
+}
+
+/* ============================================================
+   iOS - barre de navigation en bas
+   ============================================================ */
+.ios-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 880px) {
+  /* Sur iOS : masquer le hamburger */
+  .ios-device .mobile-topbar .hamburger { display: none; }
+
+  /* Barre bottom iOS visible uniquement sur mobile iOS */
+  .ios-device .ios-bottom-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 200;
+    background: #fff;
+    border-top: 1px solid #e2e8f0;
+    padding-bottom: env(safe-area-inset-bottom, 8px);
+    padding-top: 6px;
+    box-shadow: 0 -4px 24px rgba(0,0,0,0.10);
+  }
+
+  .ios-bottom-nav-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    font-size: 11px;
+    font-weight: 500;
+    color: #94a3b8;
+    padding: 6px 4px 8px;
+    cursor: pointer;
+    transition: color 0.2s;
+    gap: 4px;
+    letter-spacing: 0.2px;
+  }
+
+  .ios-bottom-nav-btn.active {
+    color: #4f46e5;
+    font-weight: 700;
+  }
+
+  .ios-bottom-nav-btn.active::after {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 4px;
+    background: #4f46e5;
+    border-radius: 50%;
+    margin-top: 2px;
+  }
+
+  /* Decaler le contenu pour ne pas etre cache par la barre iOS */
+  .ios-device .container {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 8px));
+  }
+}

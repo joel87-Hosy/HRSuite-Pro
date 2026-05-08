@@ -341,6 +341,7 @@ function App() {
   const [modal, setModal] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
   // Employee dashboard
   const [empTab, setEmpTab] = useState("home"); // home | profile | contracts | settings
   const [rhTab, setRhTab] = useState("addEmployee"); // addEmployee | absenteeism | attendance | employeesList
@@ -1104,7 +1105,7 @@ function App() {
 
   // —— Main app ——
   return (
-    <div className="app">
+    <div className={`app${isIOS ? " ios-device" : ""}`}>
       {/* Mobile topbar */}
       <div className="mobile-topbar">
         <div className="brand">
@@ -1244,6 +1245,44 @@ function App() {
           </button>
         </div>
       </aside>
+
+      {/* iOS bottom navigation bar */}
+      {isIOS && (
+        <nav className="ios-bottom-nav">
+          {role === "employee" && [
+            { id: "home", label: "Accueil" },
+            { id: "profile", label: "Profil" },
+            { id: "contracts", label: "Contrats" },
+            { id: "settings", label: "Réglages" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              className={`ios-bottom-nav-btn${empTab === tab.id ? " active" : ""}`}
+              onClick={() => { setEmpTab(tab.id); setMenuOpen(false); }}
+            >
+              {tab.label}
+            </button>
+          ))}
+          {isRhWorkspace && RH_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              className={`ios-bottom-nav-btn${rhTab === tab.id ? " active" : ""}`}
+              onClick={() => { setRhTab(tab.id); setMenuOpen(false); }}
+            >
+              {tab.label.trim()}
+            </button>
+          ))}
+          {(role === "admin" || role === "manager") && !isRhWorkspace && (
+            <button
+              className="ios-bottom-nav-btn"
+              onClick={() => setMenuOpen(!menuOpen)}
+            >
+              Menu
+            </button>
+          )}
+        </nav>
+      )}
+
       {/* Notification panel */}
       {notifOpen && (
         <div className="notif-panel">
