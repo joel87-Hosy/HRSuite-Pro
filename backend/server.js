@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const multer = require("multer");
 const path = require("path");
+const fs = require("fs");
 const { v4: uuidv4 } = require("uuid");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
@@ -70,9 +71,11 @@ function broadcastEmployeeUpdate(event, data) {
 }
 
 // Upload config
+const UPLOADS_DIR = path.join(__dirname, "uploads", "profiles");
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
 const storage = multer.diskStorage({
-  destination: (req, file, cb) =>
-    cb(null, path.join(__dirname, "uploads", "profiles")),
+  destination: (req, file, cb) => cb(null, UPLOADS_DIR),
   filename: (req, file, cb) =>
     cb(null, uuidv4() + path.extname(file.originalname)),
 });
