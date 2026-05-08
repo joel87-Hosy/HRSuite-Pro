@@ -1,15 +1,15 @@
 {
   "files": {
-    "main.css": "/HRSuite-Pro/static/css/main.56cc81b8.css",
-    "main.js": "/HRSuite-Pro/static/js/main.d5f7c47c.js",
+    "main.css": "/HRSuite-Pro/static/css/main.b058916d.css",
+    "main.js": "/HRSuite-Pro/static/js/main.03da5431.js",
     "static/js/453.64aababc.chunk.js": "/HRSuite-Pro/static/js/453.64aababc.chunk.js",
     "index.html": "/HRSuite-Pro/index.html",
-    "main.56cc81b8.css.map": "/HRSuite-Pro/static/css/main.56cc81b8.css.map",
-    "main.d5f7c47c.js.map": "/HRSuite-Pro/static/js/main.d5f7c47c.js.map",
+    "main.b058916d.css.map": "/HRSuite-Pro/static/css/main.b058916d.css.map",
+    "main.03da5431.js.map": "/HRSuite-Pro/static/js/main.03da5431.js.map",
     "453.64aababc.chunk.js.map": "/HRSuite-Pro/static/js/453.64aababc.chunk.js.map"
   },
   "entrypoints": [
-    "static/css/main.56cc81b8.css",
-    "static/js/main.d5f7c47c.js"
+    "static/css/main.b058916d.css",
+    "static/js/main.03da5431.js"
   ]
 }
